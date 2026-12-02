@@ -7,7 +7,11 @@ def create_candidate(
     email,
     skills,
     experience,
-    resume_filename=None
+    resume_filename=None,
+    phone=None,
+    education=None,
+    projects=None,
+    certifications=None
 ):
     connection = get_connection()
     cursor = connection.cursor()
@@ -18,15 +22,23 @@ def create_candidate(
             email,
             skills,
             experience,
-            resume_filename
+            resume_filename,
+            phone,
+            education,
+            projects,
+            certifications
         )
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         name,
         email,
         skills,
         experience,
-        resume_filename
+        resume_filename,
+        phone,
+        education,
+        projects,
+        certifications
     ))
 
     candidate_id = cursor.lastrowid
@@ -63,6 +75,20 @@ def get_candidate_by_id(candidate_id):
     cursor.execute(
         "SELECT * FROM candidates WHERE id = ?",
         (candidate_id,)
+    )
+
+    candidate = cursor.fetchone()
+
+    connection.close()
+
+    return dict(candidate) if candidate else None
+def get_candidate_by_email(email):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        "SELECT * FROM candidates WHERE email = ?",
+        (email,)
     )
 
     candidate = cursor.fetchone()

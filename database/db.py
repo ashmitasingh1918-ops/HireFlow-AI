@@ -62,7 +62,24 @@ def initialize_database():
             FOREIGN KEY (candidate_id) REFERENCES candidates(id)
         )
     """)
+    # Add new candidate columns without affecting existing records
+    cursor.execute("PRAGMA table_info(candidates)")
+    existing_columns = [
+        column["name"] for column in cursor.fetchall()
+    ]
 
+    new_columns = {
+        "phone": "TEXT",
+        "education": "TEXT",
+        "projects": "TEXT",
+        "certifications": "TEXT"
+    }
+
+    for column_name, column_type in new_columns.items():
+        if column_name not in existing_columns:
+            cursor.execute(
+                f"ALTER TABLE candidates ADD COLUMN {column_name} {column_type}"
+            )
     connection.commit()
     connection.close()
 

@@ -4,6 +4,8 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from pathlib import Path
 import shutil
 import uuid
+from tools.job_tools import get_all_jobs, get_job_by_id
+from tools.candidate_tools import get_all_candidates, get_candidate_by_id
 
 from agents.resume_agent import run_resume_agent
 
@@ -131,3 +133,54 @@ async def run_recruitment(
 
         await file.close()
 
+
+# GET ALL JOBS
+@app.get("/api/jobs")
+def list_jobs():
+    return {
+        "success": True,
+        "jobs": get_all_jobs()
+    }
+
+
+# GET JOB BY ID
+@app.get("/api/jobs/{job_id}")
+def job_details(job_id: int):
+    job = get_job_by_id(job_id)
+
+    if not job:
+        raise HTTPException(
+            status_code=404,
+            detail="Job not found."
+        )
+
+    return {
+        "success": True,
+        "job": job
+    }
+
+
+# GET ALL CANDIDATES
+@app.get("/api/candidates")
+def list_candidates():
+    return {
+        "success": True,
+        "candidates": get_all_candidates()
+    }
+
+
+# GET CANDIDATE BY ID
+@app.get("/api/candidates/{candidate_id}")
+def candidate_details(candidate_id: int):
+    candidate = get_candidate_by_id(candidate_id)
+
+    if not candidate:
+        raise HTTPException(
+            status_code=404,
+            detail="Candidate not found."
+        )
+
+    return {
+        "success": True,
+        "candidate": candidate
+    }

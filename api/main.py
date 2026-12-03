@@ -6,13 +6,20 @@ import shutil
 import uuid
 from tools.job_tools import get_all_jobs, get_job_by_id
 from tools.candidate_tools import get_all_candidates, get_candidate_by_id
-
+from fastapi.middleware.cors import CORSMiddleware
 from agents.resume_agent import run_resume_agent
 
 app = FastAPI(
     title="HireFlow AI",
     description="AI-powered multi-agent recruitment platform",
     version="1.0.0"
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

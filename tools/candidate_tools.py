@@ -96,3 +96,65 @@ def get_candidate_by_email(email):
     connection.close()
 
     return dict(candidate) if candidate else None
+
+def update_candidate_by_email(
+    email,
+    name,
+    skills,
+    experience,
+    resume_filename=None,
+    phone=None,
+    education=None,
+    projects=None,
+    certifications=None
+):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        UPDATE candidates
+        SET
+            name = ?,
+            skills = ?,
+            experience = ?,
+            resume_filename = ?,
+            phone = COALESCE(?, phone),
+            education = COALESCE(?, education),
+            projects = COALESCE(?, projects),
+            certifications = COALESCE(?, certifications)
+        WHERE email = ?
+    """, (
+        name,
+        skills,
+        experience,
+        resume_filename,
+        phone,
+        education,
+        projects,
+        certifications,
+        email
+    ))
+
+    connection.commit()
+
+    updated = cursor.rowcount > 0
+
+    cursor.execute(
+        "SELECT id FROM candidates WHERE email = ?",
+        (email,)
+    )
+    candidate = cursor.fetchone()
+
+    connection.close()
+
+    if not updated or not candidate:
+        return {
+            "success": False,
+            "message": "Candidate not found. No profile updated."
+        }
+
+    return {
+        "success": True,
+        "candidate_id": candidate["id"],
+        "message": f"Candidate '{name}' updated successfully."
+    }

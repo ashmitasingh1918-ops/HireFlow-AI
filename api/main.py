@@ -1,4 +1,5 @@
-
+from fastapi import Form
+from agents.orchestrator import run_recruitment_workflow
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from pathlib import Path
 import shutil
@@ -79,3 +80,54 @@ async def analyze_resume(file: UploadFile = File(...)):
             file_path.unlink()
 
         await file.close()
+
+
+@app.post("/api/recruitment/run")
+async def run_recruitment(
+    file: UploadFile = File(...),
+    job_id: int = Form(...)
+):
+
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are supported."
+        )
+
+    upload_dir = Path("uploads")
+    upload_dir.mkdir(exist_ok=True)
+
+    file_path = upload_dir / f"{uuid.uuid4().hex}.pdf"
+
+    try:
+        with file_path.open("wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+
+        result = run_recruitment_workflow(
+            resume_path=str(file_path),
+            job_id=job_id
+        )
+
+        if not result["success"]:
+            raise HTTPException(
+                status_code=400,
+                detail=result["message"]
+            )
+
+        return result
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Recruitment workflow failed: {str(error)}"
+        )
+
+    finally:
+        if file_path.exists():
+            file_path.unlink()
+
+        await file.close()
+

@@ -1,17 +1,8 @@
 
 import json
-import os
-
-from google import genai
-from dotenv import load_dotenv
 
 from tools.candidate_tools import create_candidate
-
-load_dotenv()
-
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+from utils.gemini_client import get_gemini_client
 
 MODEL_NAME = "models/gemini-3.8-flash"
 
@@ -40,6 +31,7 @@ def run_candidate_agent(user_request):
     """
 
     try:
+        client = get_gemini_client()
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=prompt

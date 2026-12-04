@@ -1,7 +1,19 @@
 import axios from "axios";
 
+const rawApiUrl =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "http://127.0.0.1:8000" : "");
+
+if (!rawApiUrl && import.meta.env.PROD) {
+  console.warn(
+    "VITE_API_URL is not set. Configure VITE_API_URL to point to the deployed backend API."
+  );
+}
+
+const API_BASE_URL = rawApiUrl.replace(/\/+$/, "");
+
 const api = axios.create({
-  baseURL: "http://127.0.0.1:8000",
+  baseURL: API_BASE_URL,
 });
 
 export const getCandidates = () => api.get("/api/candidates");

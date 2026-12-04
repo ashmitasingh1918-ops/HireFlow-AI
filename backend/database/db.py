@@ -1,12 +1,36 @@
 
+import os
 import sqlite3
 from pathlib import Path
 
-DATABASE_PATH = Path(__file__).resolve().parent / "hireflow.db"
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BACKEND_DIR / ".env")
+load_dotenv()
+
+DEFAULT_DATABASE_PATH = Path(__file__).resolve().parent / "hireflow.db"
+
+
+def resolve_database_path():
+    """Return an absolute SQLite path independent of the working directory."""
+    configured_path = os.getenv("DATABASE_PATH", "").strip()
+    if not configured_path:
+        return DEFAULT_DATABASE_PATH
+
+    path = Path(configured_path).expanduser()
+    if not path.is_absolute():
+        path = (BACKEND_DIR / path).resolve()
+    return path
+
+
+DATABASE_PATH = resolve_database_path()
 
 
 def get_connection():
-    connection = sqlite3.connect(DATABASE_PATH)
+    db_path = resolve_database_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(db_path)
     connection.row_factory = sqlite3.Row
     return connection
 

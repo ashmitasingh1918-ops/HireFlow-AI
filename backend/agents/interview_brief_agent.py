@@ -1,15 +1,7 @@
 
 import json
-import os
 
-from dotenv import load_dotenv
-from google import genai
-
-load_dotenv()
-
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+from utils.gemini_client import get_gemini_client
 
 MODEL_NAME = "models/gemini-3.5-flash-lite"
 
@@ -51,6 +43,7 @@ def generate_interview_brief(candidate, job):
     """
 
     try:
+        client = get_gemini_client()
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=prompt

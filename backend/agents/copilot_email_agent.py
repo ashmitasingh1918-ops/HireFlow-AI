@@ -1,16 +1,6 @@
 
-import os
-
-from dotenv import load_dotenv
-from google import genai
-
 from tools.email_tools import create_email_draft
-
-load_dotenv()
-
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+from utils.gemini_client import get_gemini_client
 
 MODEL_NAME = "models/gemini-3.5-flash-lite"
 
@@ -43,6 +33,7 @@ def generate_copilot_email(candidate, job, brief):
     """
 
     try:
+        client = get_gemini_client()
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=prompt

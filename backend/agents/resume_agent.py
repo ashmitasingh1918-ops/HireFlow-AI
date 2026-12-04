@@ -2,19 +2,13 @@
 import json
 import os
 
-from google import genai
-from dotenv import load_dotenv
-
+from utils.gemini_client import get_gemini_client
 from utils.resume_parser import extract_resume_text
 from tools.candidate_tools import (
     create_candidate,
     get_candidate_by_email,
     update_candidate_by_email
 )
-
-load_dotenv()
-
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 MODEL_NAME = "models/gemini-3.5-flash-lite"
 
@@ -70,6 +64,7 @@ RESUME:
 """
 
     try:
+        client = get_gemini_client()
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=prompt

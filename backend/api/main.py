@@ -1,27 +1,96 @@
-from fastapi import Form
-from agents.orchestrator import run_recruitment_workflow
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 import shutil
 import uuid
-from agents.recruitment_copilot import run_recruitment_copilot
-from tools.job_tools import get_all_jobs, get_job_by_id
-from tools.candidate_tools import get_all_candidates, get_candidate_by_id
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from agents.resume_agent import run_resume_agent
-from agents.manager_agent import run_manager_agent
 from pydantic import BaseModel
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BACKEND_DIR / ".env")
+load_dotenv()
+
+from agents.manager_agent import run_manager_agent
+from agents.orchestrator import run_recruitment_workflow
+from agents.recruitment_copilot import run_recruitment_copilot
+from agents.resume_agent import run_resume_agent
+from database.db import initialize_database
+from tools.candidate_tools import get_all_candidates, get_candidate_by_id
+from tools.job_tools import get_all_jobs, get_job_by_id
+
+
+def get_allowed_origins():
+    """Build CORS origin allowlist while preserving local development defaults."""
+    origins = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+
+    for env_name in ("FRONTEND_URL", "CORS_ORIGINS"):
+        raw_value = os.getenv(env_name, "")
+        for entry in raw_value.split(","):
+            origin = entry.strip().rstrip("/")
+            if origin and origin not in origins:
+                origins.append(origin)
+
+    return origins
+
+
+def get_upload_dir():
+    """Resolve temporary upload directory inside the backend runtime folder."""
+    configured_dir = os.getenv("UPLOAD_DIR", "").strip()
+    if not configured_dir:
+        return BACKEND_DIR / "uploads"
+
+    path = Path(configured_dir).expanduser()
+    if not path.is_absolute():
+        path = (BACKEND_DIR / path).resolve()
+    return path
+
+
+def _save_temp_pdf(file: UploadFile) -> Path:
+    """Validate an uploaded PDF and persist it temporarily for processing."""
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are supported."
+        )
+
+    upload_dir = get_upload_dir()
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    file_path = upload_dir / f"{uuid.uuid4().hex}.pdf"
+    with file_path.open("wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    return file_path
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_database()
+    yield
+
 
 app = FastAPI(
     title="HireFlow AI",
     description="AI-powered multi-agent recruitment platform",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
+
+
 class ManagerRequest(BaseModel):
     user_request: str
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=get_allowed_origins(),
+    allow_origin_regex=os.getenv("CORS_ORIGIN_REGEX") or None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -50,23 +119,10 @@ def health_check():
 # RESUME ANALYSIS ENDPOINT
 @app.post("/api/resume/analyze")
 async def analyze_resume(file: UploadFile = File(...)):
-
-    # Validate file
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF files are supported."
-        )
-
-    upload_dir = Path("uploads")
-    upload_dir.mkdir(exist_ok=True)
-
-    file_path = upload_dir / f"{uuid.uuid4().hex}.pdf"
+    file_path = None
 
     try:
-        # Save uploaded PDF temporarily
-        with file_path.open("wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        file_path = _save_temp_pdf(file)
 
         # Run Resume Analysis Agent
         result = run_resume_agent(str(file_path))
@@ -90,7 +146,7 @@ async def analyze_resume(file: UploadFile = File(...)):
 
     finally:
         # Delete temporary PDF
-        if file_path.exists():
+        if file_path and file_path.exists():
             file_path.unlink()
 
         await file.close()
@@ -101,21 +157,10 @@ async def run_recruitment(
     file: UploadFile = File(...),
     job_id: int = Form(...)
 ):
-
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF files are supported."
-        )
-
-    upload_dir = Path("uploads")
-    upload_dir.mkdir(exist_ok=True)
-
-    file_path = upload_dir / f"{uuid.uuid4().hex}.pdf"
+    file_path = None
 
     try:
-        with file_path.open("wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        file_path = _save_temp_pdf(file)
 
         result = run_recruitment_workflow(
             resume_path=str(file_path),
@@ -140,7 +185,7 @@ async def run_recruitment(
         )
 
     finally:
-        if file_path.exists():
+        if file_path and file_path.exists():
             file_path.unlink()
 
         await file.close()

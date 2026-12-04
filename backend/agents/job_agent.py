@@ -1,14 +1,8 @@
 
 import json
-from google import genai
-from dotenv import load_dotenv
-import os
 
 from tools.job_tools import create_job
-
-load_dotenv()
-
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+from utils.gemini_client import get_gemini_client
 
 MODEL_NAME = "models/gemini-3.5-flash-lite"
 
@@ -32,6 +26,7 @@ def run_job_agent(user_request):
     {user_request}
     """
 
+    client = get_gemini_client()
     response = client.models.generate_content(
         model=MODEL_NAME,
         contents=prompt

@@ -63,7 +63,10 @@ def get_job_by_id(job_id):
     )
 
     job = cursor.fetchone()
+
     connection.close()
+
+    return dict(job) if job else None
 
     if job:
         return dict(job)

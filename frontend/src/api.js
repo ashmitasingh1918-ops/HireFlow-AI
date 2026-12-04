@@ -22,3 +22,16 @@ export const runRecruitment = (file, jobId) => {
 
   return api.post("/api/recruitment/run", formData);
 };
+export const managerRequest = (userRequest) => {
+  return api.post("/api/manager/request", {
+    user_request: userRequest,
+  });
+};
+export const runCopilot = (jobId, limit = 3) => {
+  return api.post("/api/copilot/run", null, {
+    params: {
+      job_id: jobId,
+      limit: limit,
+    },
+  });
+};

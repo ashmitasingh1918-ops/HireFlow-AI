@@ -4,16 +4,21 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from pathlib import Path
 import shutil
 import uuid
+from agents.recruitment_copilot import run_recruitment_copilot
 from tools.job_tools import get_all_jobs, get_job_by_id
 from tools.candidate_tools import get_all_candidates, get_candidate_by_id
 from fastapi.middleware.cors import CORSMiddleware
 from agents.resume_agent import run_resume_agent
+from agents.manager_agent import run_manager_agent
+from pydantic import BaseModel
 
 app = FastAPI(
     title="HireFlow AI",
     description="AI-powered multi-agent recruitment platform",
     version="1.0.0"
 )
+class ManagerRequest(BaseModel):
+    user_request: str
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -191,3 +196,54 @@ def candidate_details(candidate_id: int):
         "success": True,
         "candidate": candidate
     }
+
+# MANAGER AGENT ENDPOINT
+@app.post("/api/manager/request")
+def manager_request(request: ManagerRequest):
+
+    if not request.user_request.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Request cannot be empty."
+        )
+
+    try:
+        result = run_manager_agent(request.user_request)
+
+        if not result.get("success"):
+            raise HTTPException(
+                status_code=400,
+                detail=result.get("message", "Unable to process request.")
+            )
+
+        return result
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Manager Agent failed: {str(error)}"
+        )
+@app.post("/api/copilot/run")
+def run_copilot(job_id: int, limit: int = 3):
+
+    if limit < 1 or limit > 10:
+        raise HTTPException(
+            status_code=400,
+            detail="Limit must be between 1 and 10."
+        )
+
+    result = run_recruitment_copilot(
+        job_id=job_id,
+        limit=limit
+    )
+
+    if not result["success"]:
+        raise HTTPException(
+            status_code=400,
+            detail=result["message"]
+        )
+
+    return result

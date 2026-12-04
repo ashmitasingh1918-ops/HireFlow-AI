@@ -1,5 +1,28 @@
 
+import json
+
 from database.db import get_connection
+
+
+def to_database_value(value):
+    """Ensure SQLite receives a supported value."""
+    if value is None:
+        return None
+
+    if isinstance(value, str):
+        return value.strip()
+
+    if isinstance(value, list):
+        return ", ".join(
+            str(item).strip()
+            for item in value
+            if item is not None
+        )
+
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+
+    return str(value)
 
 
 def create_candidate(
@@ -14,10 +37,11 @@ def create_candidate(
     certifications=None
 ):
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute("""
-        INSERT INTO candidates (
+    try:
+        cursor = connection.cursor()
+
+        values = (
             name,
             email,
             skills,
@@ -28,74 +52,93 @@ def create_candidate(
             projects,
             certifications
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (
-        name,
-        email,
-        skills,
-        experience,
-        resume_filename,
-        phone,
-        education,
-        projects,
-        certifications
-    ))
 
-    candidate_id = cursor.lastrowid
+        values = tuple(
+            to_database_value(value)
+            for value in values
+        )
 
-    connection.commit()
-    connection.close()
+        cursor.execute("""
+            INSERT INTO candidates (
+                name,
+                email,
+                skills,
+                experience,
+                resume_filename,
+                phone,
+                education,
+                projects,
+                certifications
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, values)
 
-    return {
-        "success": True,
-        "candidate_id": candidate_id,
-        "message": f"Candidate '{name}' created successfully."
-    }
+        candidate_id = cursor.lastrowid
+        connection.commit()
+
+        return {
+            "success": True,
+            "candidate_id": candidate_id,
+            "message": f"Candidate '{name}' created successfully."
+        }
+
+    finally:
+        connection.close()
 
 
 def get_all_candidates():
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute(
-        "SELECT * FROM candidates ORDER BY id DESC"
-    )
+    try:
+        cursor = connection.cursor()
 
-    candidates = [dict(row) for row in cursor.fetchall()]
+        cursor.execute(
+            "SELECT * FROM candidates ORDER BY id DESC"
+        )
 
-    connection.close()
+        return [dict(row) for row in cursor.fetchall()]
 
-    return candidates
+    finally:
+        connection.close()
 
 
 def get_candidate_by_id(candidate_id):
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute(
-        "SELECT * FROM candidates WHERE id = ?",
-        (candidate_id,)
-    )
+    try:
+        cursor = connection.cursor()
 
-    candidate = cursor.fetchone()
+        cursor.execute(
+            "SELECT * FROM candidates WHERE id = ?",
+            (candidate_id,)
+        )
 
-    connection.close()
+        candidate = cursor.fetchone()
 
-    return dict(candidate) if candidate else None
+        return dict(candidate) if candidate else None
+
+    finally:
+        connection.close()
+
+
 def get_candidate_by_email(email):
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute(
-        "SELECT * FROM candidates WHERE email = ?",
-        (email,)
-    )
+    try:
+        cursor = connection.cursor()
 
-    candidate = cursor.fetchone()
+        cursor.execute(
+            "SELECT * FROM candidates WHERE email = ?",
+            (email,)
+        )
 
-    connection.close()
+        candidate = cursor.fetchone()
 
-    return dict(candidate) if candidate else None
+        return dict(candidate) if candidate else None
+
+    finally:
+        connection.close()
+
 
 def update_candidate_by_email(
     email,
@@ -109,52 +152,62 @@ def update_candidate_by_email(
     certifications=None
 ):
     connection = get_connection()
-    cursor = connection.cursor()
 
-    cursor.execute("""
-        UPDATE candidates
-        SET
-            name = ?,
-            skills = ?,
-            experience = ?,
-            resume_filename = ?,
-            phone = COALESCE(?, phone),
-            education = COALESCE(?, education),
-            projects = COALESCE(?, projects),
-            certifications = COALESCE(?, certifications)
-        WHERE email = ?
-    """, (
-        name,
-        skills,
-        experience,
-        resume_filename,
-        phone,
-        education,
-        projects,
-        certifications,
-        email
-    ))
+    try:
+        cursor = connection.cursor()
 
-    connection.commit()
+        values = (
+            name,
+            skills,
+            experience,
+            resume_filename,
+            phone,
+            education,
+            projects,
+            certifications
+        )
 
-    updated = cursor.rowcount > 0
+        values = tuple(
+            to_database_value(value)
+            for value in values
+        )
 
-    cursor.execute(
-        "SELECT id FROM candidates WHERE email = ?",
-        (email,)
-    )
-    candidate = cursor.fetchone()
+        cursor.execute("""
+            UPDATE candidates
+            SET
+                name = ?,
+                skills = ?,
+                experience = ?,
+                resume_filename = ?,
+                phone = COALESCE(?, phone),
+                education = COALESCE(?, education),
+                projects = COALESCE(?, projects),
+                certifications = COALESCE(?, certifications)
+            WHERE email = ?
+        """, values + (email,))
 
-    connection.close()
+        connection.commit()
 
-    if not updated or not candidate:
+        updated = cursor.rowcount > 0
+
+        cursor.execute(
+            "SELECT id FROM candidates WHERE email = ?",
+            (email,)
+        )
+
+        candidate = cursor.fetchone()
+
+        if not updated or not candidate:
+            return {
+                "success": False,
+                "message": "Candidate not found. No profile updated."
+            }
+
         return {
-            "success": False,
-            "message": "Candidate not found. No profile updated."
+            "success": True,
+            "candidate_id": candidate["id"],
+            "message": f"Candidate '{name}' updated successfully."
         }
 
-    return {
-        "success": True,
-        "candidate_id": candidate["id"],
-        "message": f"Candidate '{name}' updated successfully."
-    }
+    finally:
+        connection.close()

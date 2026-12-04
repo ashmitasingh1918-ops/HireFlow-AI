@@ -1,5 +1,5 @@
-
 import "./App.css";
+
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -41,17 +41,25 @@ function App() {
   const [error, setError] = useState("");
   const [activePage, setActivePage] = useState("Dashboard");
   const [search, setSearch] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  const [managerInput, setManagerInput] = useState("");
-  const [managerLoading, setManagerLoading] = useState(false);
-  const [managerMessage, setManagerMessage] = useState("");
-
   const [copilotJobId, setCopilotJobId] = useState("");
   const [copilotLimit, setCopilotLimit] = useState(3);
   const [copilotResult, setCopilotResult] = useState(null);
   const [copilotLoading, setCopilotLoading] = useState(false);
-
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [managerInput, setManagerInput] = useState("");
+  const [managerLoading, setManagerLoading] = useState(false);
+  const [managerMessage, setManagerMessage] = useState("");
+  const [showAddJob, setShowAddJob] = useState(false);
+  const [jobForm, setJobForm] = useState({
+    title: "",
+    department: "",
+    experience_level: "",
+    location: "",
+    required_skills: "",
+    job_description: "",
+    qualifications: "",
+  });
+  const [creatingJob, setCreatingJob] = useState(false);
   async function loadData() {
     try {
       const [candidateResponse, jobResponse] = await Promise.all([
@@ -64,9 +72,7 @@ function App() {
       setError("");
     } catch (err) {
       console.error(err);
-      setError(
-        "Unable to connect to the backend. Make sure the API server is running."
-      );
+      setError("Unable to connect to the backend. Make sure the API server is running.");
     }
   }
 
@@ -74,13 +80,44 @@ function App() {
     loadData();
   }, []);
 
-  const navigation = [
-    { name: "Dashboard", icon: LayoutDashboard },
-    { name: "Candidates", icon: Users },
-    { name: "Jobs", icon: BriefcaseBusiness },
-    { name: "AI Recruitment", icon: BrainCircuit },
-    { name: "Recruitment Copilot", icon: Sparkles },
-  ];
+  async function handleSubmit(e) {
+    e.preventDefault();
+
+    if (!file || !jobId) {
+      setError("Please select a PDF resume and a job.");
+      return;
+    }
+
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Only PDF resumes are supported.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const response = await runRecruitment(file, jobId);
+      setResult(response.data);
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setError(
+        err.response?.data?.detail || "Recruitment workflow failed. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+const navigation = [
+  { name: "Dashboard", icon: LayoutDashboard },
+  { name: "Candidates", icon: Users },
+  { name: "Jobs", icon: BriefcaseBusiness },
+  { name: "AI Recruitment", icon: BrainCircuit },
+  { name: "Recruitment Copilot", icon: Sparkles },
+];
 
   const filteredCandidates = candidates.filter((candidate) =>
     `${candidate.name || ""} ${candidate.email || ""}`
@@ -101,98 +138,116 @@ function App() {
     setActivePage(page);
     setSearch("");
     setSidebarOpen(false);
+
     setError("");
   }
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-
-    if (!file || !jobId) {
-      setError("Please select a PDF resume and a job.");
-      return;
-    }
-
-    if (
-      file.type !== "application/pdf" &&
-      !file.name.toLowerCase().endsWith(".pdf")
-    ) {
-      setError("Only PDF resumes are supported.");
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    setResult(null);
-
-    try {
-      const response = await runRecruitment(file, jobId);
-      setResult(response.data);
-      await loadData();
-    } catch (err) {
-      console.error(err);
-      setError(
-        err.response?.data?.detail ||
-          "Recruitment workflow failed. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function handleManagerRequest(e) {
-    e.preventDefault();
+  e.preventDefault();
 
-    if (!managerInput.trim()) return;
+  if (!managerInput.trim()) return;
 
-    setManagerLoading(true);
-    setManagerMessage("");
-    setError("");
+  setManagerLoading(true);
+  setManagerMessage("");
+  setError("");
 
-    try {
-      const response = await managerRequest(managerInput);
-      setManagerMessage(response.data.message);
-      setManagerInput("");
-      await loadData();
-    } catch (err) {
-      console.error(err);
-      setError(
-        err.response?.data?.detail || "Manager Agent request failed."
-      );
-    } finally {
-      setManagerLoading(false);
-    }
+  try {
+    const response = await managerRequest(managerInput);
+
+    setManagerMessage(response.data.message);
+    setManagerInput("");
+
+    await loadData();
+  } catch (err) {
+    setError(
+      err.response?.data?.detail || "Manager Agent request failed."
+    );
+  } finally {
+    setManagerLoading(false);
+  }
+}
+async function handleCreateJob(e) {
+  e.preventDefault();
+
+  if (
+    !jobForm.title.trim() ||
+    !jobForm.department.trim() ||
+    !jobForm.experience_level.trim() ||
+    !jobForm.required_skills.trim() ||
+    !jobForm.job_description.trim()
+  ) {
+    setError("Please complete the job title, department, experience, required skills, and job description.");
+    return;
   }
 
-  async function handleCopilotRun(e) {
-    e.preventDefault();
+  setCreatingJob(true);
+  setError("");
+  setManagerMessage("");
 
-    if (!copilotJobId) {
-      setError("Please select a job for Recruitment Copilot.");
-      return;
-    }
+  const instruction = [
+    "Create and save a new job opening with these exact requirements:",
+    `Job title: ${jobForm.title.trim()}`,
+    `Department: ${jobForm.department.trim()}`,
+    `Experience level: ${jobForm.experience_level.trim()}`,
+    `Location: ${jobForm.location.trim() || "Not specified"}`,
+    `Required skills: ${jobForm.required_skills.trim()}`,
+    `Job description: ${jobForm.job_description.trim()}`,
+    `Preferred qualifications: ${jobForm.qualifications.trim() || "Not specified"}`,
+    "Save this as a job record. Do not register a candidate.",
+  ].join("\n");
 
-    setCopilotLoading(true);
-    setError("");
-    setCopilotResult(null);
-
-    try {
-      const response = await runCopilot(
-        copilotJobId,
-        copilotLimit
-      );
-
-      setCopilotResult(response.data);
-      await loadData();
-    } catch (err) {
-      console.error(err);
-      setError(
-        err.response?.data?.detail ||
-          "Recruitment Copilot failed. Please try again."
-      );
-    } finally {
-      setCopilotLoading(false);
-    }
+  try {
+    const response = await managerRequest(instruction);
+    setManagerMessage(response.data.message || "Job creation request completed.");
+    setJobForm({
+      title: "",
+      department: "",
+      experience_level: "",
+      location: "",
+      required_skills: "",
+      job_description: "",
+      qualifications: "",
+    });
+    setShowAddJob(false);
+    await loadData();
+  } catch (err) {
+    console.error(err);
+    setError(err.response?.data?.detail || "Unable to create the job. Please check the requirements and try again.");
+  } finally {
+    setCreatingJob(false);
   }
+}
+
+async function handleCopilotRun(e) {
+  e.preventDefault();
+
+  if (!copilotJobId) {
+    setError("Please select a job for Recruitment Copilot.");
+    return;
+  }
+
+  setCopilotLoading(true);
+  setError("");
+  setCopilotResult(null);
+
+  try {
+    const response = await runCopilot(
+      copilotJobId,
+      copilotLimit
+    );
+
+    setCopilotResult(response.data);
+    await loadData();
+  } catch (err) {
+    console.error(err);
+
+    setError(
+      err.response?.data?.detail ||
+      "Recruitment Copilot failed. Please try again."
+    );
+  } finally {
+    setCopilotLoading(false);
+  }
+}
 
   return (
     <div className="app-shell">
@@ -209,14 +264,10 @@ function App() {
           <div className="brand-icon">
             <BrainCircuit size={25} />
           </div>
-
           <div>
-            <h2>
-              HireFlow<span>AI</span>
-            </h2>
+            <h2>HireFlow<span>AI</span></h2>
             <p>SMART RECRUITMENT</p>
           </div>
-
           <button
             className="sidebar-close"
             onClick={() => setSidebarOpen(false)}
@@ -242,7 +293,6 @@ function App() {
               >
                 <Icon size={19} />
                 <span>{item.name}</span>
-
                 {activePage === item.name && (
                   <ChevronRight size={16} className="nav-arrow" />
                 )}
@@ -257,9 +307,7 @@ function App() {
               <Sparkles size={18} />
             </div>
             <h4>AI-powered hiring</h4>
-            <p>
-              Find better candidates with intelligent resume analysis.
-            </p>
+            <p>Find better candidates with intelligent resume analysis.</p>
           </div>
 
           <div className="profile">
@@ -282,11 +330,8 @@ function App() {
             >
               <Menu size={22} />
             </button>
-
             <div>
-              <div className="breadcrumb">
-                Workspace / {activePage}
-              </div>
+              <div className="breadcrumb">Workspace / {activePage}</div>
               <h1>{activePage}</h1>
             </div>
           </div>
@@ -296,38 +341,125 @@ function App() {
               <span className="status-dot" />
               AI Workspace
             </div>
-
             <button className="icon-button" aria-label="Notifications">
               <Bell size={19} />
             </button>
-
             <div className="top-avatar">HR</div>
           </div>
         </header>
 
         <div className="page-content">
+          {showAddJob && (
+            <div
+              role="presentation"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !creatingJob) setShowAddJob(false);
+              }}
+              style={{
+                position: "fixed",
+                inset: 0,
+                zIndex: 1000,
+                background: "rgba(15, 23, 42, 0.48)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "20px",
+                overflowY: "auto",
+              }}
+            >
+              <section
+                className="panel"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="add-job-title"
+                style={{ width: "min(760px, 100%)", maxHeight: "90vh", overflowY: "auto", margin: "auto", padding: "28px" }}
+              >
+                <div className="section-heading" style={{ marginBottom: "22px" }}>
+                  <div>
+                    <span className="eyebrow">NEW OPENING</span>
+                    <h3 id="add-job-title">Add a Job</h3>
+                    <p>Enter the role details and requirements for AI candidate matching.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Close add job form"
+                    onClick={() => !creatingJob && setShowAddJob(false)}
+                    disabled={creatingJob}
+                  >
+                    <X size={19} />
+                  </button>
+                </div>
+
+                <form onSubmit={handleCreateJob}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
+                    <div>
+                      <label className="field-label" htmlFor="new-job-title">Job Title *</label>
+                      <input id="new-job-title" className="form-select" value={jobForm.title} onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })} placeholder="e.g. Python Developer" required />
+                    </div>
+                    <div>
+                      <label className="field-label" htmlFor="new-job-department">Department *</label>
+                      <input id="new-job-department" className="form-select" value={jobForm.department} onChange={(e) => setJobForm({ ...jobForm, department: e.target.value })} placeholder="e.g. Engineering" required />
+                    </div>
+                    <div>
+                      <label className="field-label" htmlFor="new-job-experience">Experience Level *</label>
+                      <select id="new-job-experience" className="form-select" value={jobForm.experience_level} onChange={(e) => setJobForm({ ...jobForm, experience_level: e.target.value })} required>
+                        <option value="">Select experience level</option>
+                        <option value="Fresher">Fresher</option>
+                        <option value="Entry Level">Entry Level</option>
+                        <option value="Junior">Junior</option>
+                        <option value="Mid">Mid</option>
+                        <option value="Senior">Senior</option>
+                        <option value="2 years">2 years</option>
+                        <option value="3-5 years">3-5 years</option>
+                        <option value="5+ years">5+ years</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="field-label" htmlFor="new-job-location">Location</label>
+                      <input id="new-job-location" className="form-select" value={jobForm.location} onChange={(e) => setJobForm({ ...jobForm, location: e.target.value })} placeholder="e.g. Remote / Delhi" />
+                    </div>
+                  </div>
+
+                  <div style={{ marginTop: "16px" }}>
+                    <label className="field-label" htmlFor="new-job-skills">Required Skills *</label>
+                    <textarea id="new-job-skills" className="manager-input" rows={3} value={jobForm.required_skills} onChange={(e) => setJobForm({ ...jobForm, required_skills: e.target.value })} placeholder="e.g. Python, FastAPI, SQL, Git" required />
+                  </div>
+                  <div style={{ marginTop: "16px" }}>
+                    <label className="field-label" htmlFor="new-job-description">Job Description & Responsibilities *</label>
+                    <textarea id="new-job-description" className="manager-input" rows={4} value={jobForm.job_description} onChange={(e) => setJobForm({ ...jobForm, job_description: e.target.value })} placeholder="Describe the role, day-to-day responsibilities, and expected outcomes..." required />
+                  </div>
+                  <div style={{ marginTop: "16px" }}>
+                    <label className="field-label" htmlFor="new-job-qualifications">Preferred Qualifications (Optional)</label>
+                    <textarea id="new-job-qualifications" className="manager-input" rows={2} value={jobForm.qualifications} onChange={(e) => setJobForm({ ...jobForm, qualifications: e.target.value })} placeholder="Education, certifications, preferred experience, or additional skills..." />
+                  </div>
+
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "24px", flexWrap: "wrap" }}>
+                    <button type="button" className="text-button" onClick={() => setShowAddJob(false)} disabled={creatingJob}>Cancel</button>
+                    <button type="submit" className="primary-button" disabled={creatingJob}>
+                      {creatingJob ? <><LoaderCircle className="spin" size={17} /> Creating Job...</> : <><CheckCircle2 size={17} /> Create Job</>}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          )}
+
           {error && (
             <div className="alert-error">
               <AlertCircle size={18} />
               <span>{error}</span>
-              <button
-                onClick={() => setError("")}
-                aria-label="Dismiss"
-              >
+              <button onClick={() => setError("")} aria-label="Dismiss">
                 <X size={17} />
               </button>
             </div>
           )}
 
-          {/* DASHBOARD */}
-
           {activePage === "Dashboard" && (
             <>
               <section className="welcome-section">
                 <div>
-                  <span className="eyebrow">
-                    RECRUITMENT OVERVIEW
-                  </span>
+                  <span className="eyebrow">RECRUITMENT OVERVIEW</span>
                   <h2>Welcome to your workspace</h2>
                   <p>
                     Manage candidates, explore job openings, and let AI
@@ -352,7 +484,6 @@ function App() {
                   color="purple"
                   description="Registered candidates"
                 />
-
                 <StatCard
                   icon={<BriefcaseBusiness size={21} />}
                   label="Active Jobs"
@@ -360,7 +491,6 @@ function App() {
                   color="blue"
                   description="Available job records"
                 />
-
                 <StatCard
                   icon={<Target size={21} />}
                   label="Latest Match Score"
@@ -368,7 +498,6 @@ function App() {
                   color="green"
                   description="Most recent AI evaluation"
                 />
-
                 <StatCard
                   icon={<BrainCircuit size={21} />}
                   label="AI Engine"
@@ -377,78 +506,63 @@ function App() {
                   description="Recruitment intelligence"
                 />
               </section>
-
-              {/* MANAGER AGENT */}
-
               <section className="panel manager-panel">
-                <div className="panel-heading">
-                  <div>
-                    <span className="eyebrow">
-                      AI MANAGEMENT ASSISTANT
-                    </span>
-                    <h3>Create Jobs & Register Candidates</h3>
-                    <p>
-                      Describe what you want. The Manager Agent will
-                      handle it.
-                    </p>
-                  </div>
+  <div className="panel-heading">
+    <div>
+      <span className="eyebrow">AI MANAGEMENT ASSISTANT</span>
+      <h3>Create Jobs & Register Candidates</h3>
+      <p>Describe what you want. The Manager Agent will handle it.</p>
+    </div>
 
-                  <div className="panel-icon purple-icon">
-                    <BrainCircuit size={22} />
-                  </div>
-                </div>
+    <div className="panel-icon purple-icon">
+      <BrainCircuit size={22} />
+    </div>
+  </div>
 
-                <form onSubmit={handleManagerRequest}>
-                  <label className="field-label">
-                    Your instruction
-                  </label>
+  <form onSubmit={handleManagerRequest}>
+    <label className="field-label">
+      Your instruction
+    </label>
 
-                  <textarea
-                    className="manager-input"
-                    value={managerInput}
-                    onChange={(e) => setManagerInput(e.target.value)}
-                    placeholder="Example: Create a Python Developer job requiring Python, FastAPI and SQL..."
-                    rows={4}
-                  />
+    <textarea
+      className="manager-input"
+      value={managerInput}
+      onChange={(e) => setManagerInput(e.target.value)}
+      placeholder="Example: Create a Python Developer job requiring Python, FastAPI and SQL..."
+      rows={4}
+    />
 
-                  <button
-                    className="primary-button run-button"
-                    type="submit"
-                    disabled={managerLoading}
-                  >
-                    {managerLoading ? (
-                      <LoaderCircle className="spin" size={18} />
-                    ) : (
-                      <Sparkles size={18} />
-                    )}
+    <button
+      className="primary-button run-button"
+      type="submit"
+      disabled={managerLoading}
+    >
+      {managerLoading ? (
+        <LoaderCircle className="spin" size={18} />
+      ) : (
+        <Sparkles size={18} />
+      )}
 
-                    {managerLoading
-                      ? "Processing..."
-                      : "Send to Manager Agent"}
-                  </button>
-                </form>
+      {managerLoading ? "Processing..." : "Send to Manager Agent"}
+    </button>
+  </form>
 
-                {managerMessage && (
-                  <div className="manager-success">
-                    <CheckCircle2 size={18} />
-                    {managerMessage}
-                  </div>
-                )}
-              </section>
+  {managerMessage && (
+    <div className="manager-success">
+      <CheckCircle2 size={18} />
+      {managerMessage}
+    </div>
+  )}
+</section>
 
               <section className="dashboard-grid">
                 <div className="panel recruitment-panel">
                   <div className="panel-heading">
                     <div>
-                      <span className="eyebrow">
-                        AUTOMATED WORKFLOW
-                      </span>
+                      <span className="eyebrow">AUTOMATED WORKFLOW</span>
                       <h3>Run AI Recruitment</h3>
-                      <p>
-                        Upload a resume and select a job to begin.
-                      </p>
+                      <p>Upload a resume and select a job to begin.</p>
                     </div>
-
                     <div className="panel-icon purple-icon">
                       <BrainCircuit size={22} />
                     </div>
@@ -459,20 +573,48 @@ function App() {
                       Candidate Resume
                     </label>
 
-                    <ResumeUpload
-                      file={file}
-                      setFile={setFile}
-                    />
+                    <label className="upload-area">
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        onChange={(e) =>
+                          setFile(e.target.files?.[0] || null)
+                        }
+                      />
+                      <div className="upload-icon">
+                        <Upload size={23} />
+                      </div>
+                      <strong>
+                        {file ? file.name : "Click to upload your resume"}
+                      </strong>
+                      <span>
+                        {file
+                          ? "PDF selected successfully"
+                          : "PDF format supported"}
+                      </span>
+                      {file && (
+                        <span className="selected-file">
+                          <CheckCircle2 size={15} /> Ready for analysis
+                        </span>
+                      )}
+                    </label>
 
                     <label className="field-label job-label">
                       Select Job Position
                     </label>
 
-                    <JobSelect
-                      jobs={jobs}
+                    <select
+                      className="form-select"
                       value={jobId}
-                      onChange={setJobId}
-                    />
+                      onChange={(e) => setJobId(e.target.value)}
+                    >
+                      <option value="">Choose a job opening</option>
+                      {jobs.map((job) => (
+                        <option key={job.id} value={job.id}>
+                          {job.title} — ID {job.id}
+                        </option>
+                      ))}
+                    </select>
 
                     <button
                       className="primary-button run-button"
@@ -481,10 +623,7 @@ function App() {
                     >
                       {loading ? (
                         <>
-                          <LoaderCircle
-                            className="spin"
-                            size={18}
-                          />
+                          <LoaderCircle className="spin" size={18} />
                           Processing Resume...
                         </>
                       ) : (
@@ -506,41 +645,52 @@ function App() {
                 <div className="panel activity-panel">
                   <div className="panel-heading">
                     <div>
-                      <span className="eyebrow">
-                        WORKSPACE SUMMARY
-                      </span>
+                      <span className="eyebrow">WORKSPACE SUMMARY</span>
                       <h3>Recruitment Activity</h3>
                       <p>Your current platform data.</p>
                     </div>
                   </div>
 
-                  <ActivityRow
-                    icon={<Users size={19} />}
-                    title="Candidate profiles"
-                    description="Available in your database"
-                    value={candidates.length}
-                    color="purple-icon"
-                  />
+                  <div className="activity-row">
+                    <div className="activity-icon purple-icon">
+                      <Users size={19} />
+                    </div>
+                    <div className="activity-text">
+                      <strong>Candidate profiles</strong>
+                      <span>Available in your database</span>
+                    </div>
+                    <strong className="activity-value">
+                      {candidates.length}
+                    </strong>
+                  </div>
 
-                  <ActivityRow
-                    icon={<BriefcaseBusiness size={19} />}
-                    title="Job openings"
-                    description="Available for matching"
-                    value={jobs.length}
-                    color="blue-icon"
-                  />
+                  <div className="activity-row">
+                    <div className="activity-icon blue-icon">
+                      <BriefcaseBusiness size={19} />
+                    </div>
+                    <div className="activity-text">
+                      <strong>Job openings</strong>
+                      <span>Available for matching</span>
+                    </div>
+                    <strong className="activity-value">
+                      {jobs.length}
+                    </strong>
+                  </div>
 
-                  <ActivityRow
-                    icon={<BrainCircuit size={19} />}
-                    title="Latest AI evaluation"
-                    description={
-                      result
-                        ? "Evaluation completed"
-                        : "No recent evaluation"
-                    }
-                    value={result ? "Complete" : "Pending"}
-                    color="green-icon"
-                  />
+                  <div className="activity-row">
+                    <div className="activity-icon green-icon">
+                      <BrainCircuit size={19} />
+                    </div>
+                    <div className="activity-text">
+                      <strong>Latest AI evaluation</strong>
+                      <span>
+                        {result ? "Evaluation completed" : "No recent evaluation"}
+                      </span>
+                    </div>
+                    <span className="activity-status">
+                      {result ? "Complete" : "Pending"}
+                    </span>
+                  </div>
 
                   <div className="quick-tip">
                     <Sparkles size={19} />
@@ -567,11 +717,8 @@ function App() {
                 <div className="section-heading">
                   <div>
                     <h3>Recent Candidates</h3>
-                    <p>
-                      Latest candidate profiles in your database.
-                    </p>
+                    <p>Latest candidate profiles in your database.</p>
                   </div>
-
                   <button
                     className="text-button"
                     onClick={() => navigate("Candidates")}
@@ -580,14 +727,10 @@ function App() {
                   </button>
                 </div>
 
-                <CandidateTable
-                  candidates={candidates.slice(0, 5)}
-                />
+                <CandidateTable candidates={candidates.slice(0, 5)} />
               </section>
             </>
           )}
-
-          {/* CANDIDATES */}
 
           {activePage === "Candidates" && (
             <section className="panel directory-panel">
@@ -595,26 +738,17 @@ function App() {
                 <div>
                   <span className="eyebrow">TALENT DATABASE</span>
                   <h3>Candidate Directory</h3>
-                  <p>
-                    Explore candidate profiles stored in your database.
-                  </p>
+                  <p>Explore candidate profiles stored in your database.</p>
                 </div>
-
                 <span className="count-pill">
                   {candidates.length} Candidates
                 </span>
               </div>
 
-              <SearchBar
-                value={search}
-                onChange={setSearch}
-              />
-
+              <SearchBar value={search} onChange={setSearch} />
               <CandidateTable candidates={filteredCandidates} />
             </section>
           )}
-
-          {/* JOBS */}
 
           {activePage === "Jobs" && (
             <section className="panel directory-panel">
@@ -622,20 +756,25 @@ function App() {
                 <div>
                   <span className="eyebrow">HIRING PIPELINE</span>
                   <h3>Job Directory</h3>
-                  <p>
-                    Review job positions available for AI matching.
-                  </p>
+                  <p>Review job positions available for AI matching.</p>
                 </div>
-
-                <span className="count-pill">
-                  {jobs.length} Jobs
-                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                  <span className="count-pill">{jobs.length} Jobs</span>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => {
+                      setError("");
+                      setShowAddJob(true);
+                    }}
+                  >
+                    <span style={{ fontSize: "20px", lineHeight: 1 }}>+</span>
+                    Add Job
+                  </button>
+                </div>
               </div>
 
-              <SearchBar
-                value={search}
-                onChange={setSearch}
-              />
+              <SearchBar value={search} onChange={setSearch} />
 
               {filteredJobs.length === 0 ? (
                 <EmptyState message="No job positions found." />
@@ -647,23 +786,13 @@ function App() {
                         <div className="job-icon">
                           <BriefcaseBusiness size={22} />
                         </div>
-                        <span className="job-id">
-                          JOB #{job.id}
-                        </span>
+                        <span className="job-id">JOB #{job.id}</span>
                       </div>
-
                       <h4>{job.title}</h4>
-                      <p>
-                        {job.department || "Department not specified"}
-                      </p>
-
+                      <p>{job.department || "Department not specified"}</p>
                       <div className="job-meta">
-                        <span>
-                          {job.experience_level ||
-                            "Experience not specified"}
-                        </span>
+                        <span>{job.experience_level || "Experience not specified"}</span>
                       </div>
-
                       <button
                         className="text-button"
                         onClick={() => {
@@ -680,15 +809,11 @@ function App() {
             </section>
           )}
 
-          {/* AGENT 1: AI RECRUITMENT */}
-
           {activePage === "AI Recruitment" && (
             <>
               <section className="welcome-section">
                 <div>
-                  <span className="eyebrow">
-                    INTELLIGENT SCREENING
-                  </span>
+                  <span className="eyebrow">INTELLIGENT SCREENING</span>
                   <h2>AI Recruitment Engine</h2>
                   <p>
                     Analyze candidate resumes, evaluate job compatibility,
@@ -701,35 +826,47 @@ function App() {
                 <div className="panel-heading">
                   <div>
                     <h3>Start a recruitment workflow</h3>
-                    <p>
-                      Upload a PDF resume and select the target job.
-                    </p>
+                    <p>Upload a PDF resume and select the target job.</p>
                   </div>
-
                   <div className="panel-icon purple-icon">
                     <Sparkles size={23} />
                   </div>
                 </div>
 
                 <form onSubmit={handleSubmit}>
-                  <label className="field-label">
-                    Candidate Resume
+                  <label className="field-label">Candidate Resume</label>
+                  <label className="upload-area">
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      onChange={(e) =>
+                        setFile(e.target.files?.[0] || null)
+                      }
+                    />
+                    <div className="upload-icon">
+                      <FileUp size={24} />
+                    </div>
+                    <strong>
+                      {file ? file.name : "Choose a candidate PDF"}
+                    </strong>
+                    <span>Click to browse files</span>
                   </label>
-
-                  <ResumeUpload
-                    file={file}
-                    setFile={setFile}
-                  />
 
                   <label className="field-label job-label">
                     Target Job
                   </label>
-
-                  <JobSelect
-                    jobs={jobs}
+                  <select
+                    className="form-select"
                     value={jobId}
-                    onChange={setJobId}
-                  />
+                    onChange={(e) => setJobId(e.target.value)}
+                  >
+                    <option value="">Select a job position</option>
+                    {jobs.map((job) => (
+                      <option key={job.id} value={job.id}>
+                        {job.title} (ID: {job.id})
+                      </option>
+                    ))}
+                  </select>
 
                   <button
                     type="submit"
@@ -738,10 +875,7 @@ function App() {
                   >
                     {loading ? (
                       <>
-                        <LoaderCircle
-                          className="spin"
-                          size={18}
-                        />
+                        <LoaderCircle className="spin" size={18} />
                         Analyzing Candidate...
                       </>
                     ) : (
@@ -764,19 +898,15 @@ function App() {
             </>
           )}
 
-          {/* AGENT 2: RECRUITMENT COPILOT */}
-
           {activePage === "Recruitment Copilot" && (
             <>
               <section className="welcome-section">
                 <div>
-                  <span className="eyebrow">
-                    AI RECRUITMENT ASSISTANT
-                  </span>
+                  <span className="eyebrow">RECRUITER WORKFLOW ASSISTANT</span>
                   <h2>Recruitment Copilot</h2>
                   <p>
-                    Find the strongest candidates, prepare interview
-                    briefs, and generate personalized email drafts.
+                    Rank the best-fit candidates, prepare interview briefs, and
+                    create personalized email drafts for recruiter approval.
                   </p>
                 </div>
               </section>
@@ -784,72 +914,57 @@ function App() {
               <section className="panel recruitment-panel standalone-panel">
                 <div className="panel-heading">
                   <div>
-                    <span className="eyebrow">
-                      SHORTLIST AUTOMATION
-                    </span>
-                    <h3>Build a candidate shortlist</h3>
-                    <p>
-                      Select a job and let the Copilot analyze your
-                      candidate database.
-                    </p>
+                    <h3>Build a shortlist</h3>
+                    <p>Select a job and choose how many candidates to shortlist.</p>
                   </div>
-
                   <div className="panel-icon purple-icon">
                     <Sparkles size={23} />
                   </div>
                 </div>
 
                 <form onSubmit={handleCopilotRun}>
-                  <label className="field-label">
-                    Select Job Position
+                  <label className="field-label" htmlFor="copilot-job">
+                    Target Job
                   </label>
-
                   <select
+                    id="copilot-job"
                     className="form-select"
                     value={copilotJobId}
-                    onChange={(e) =>
-                      setCopilotJobId(e.target.value)
-                    }
+                    onChange={(e) => setCopilotJobId(e.target.value)}
                   >
-                    <option value="">Choose a job opening</option>
-
+                    <option value="">Select a job position</option>
                     {jobs.map((job) => (
                       <option key={job.id} value={job.id}>
-                        {job.title} — ID {job.id}
+                        {job.title} (ID: {job.id})
                       </option>
                     ))}
                   </select>
 
-                  <label className="field-label job-label">
-                    Number of candidates to shortlist
+                  <label className="field-label job-label" htmlFor="copilot-limit">
+                    Number of candidates
                   </label>
-
                   <select
+                    id="copilot-limit"
                     className="form-select"
                     value={copilotLimit}
-                    onChange={(e) =>
-                      setCopilotLimit(Number(e.target.value))
-                    }
+                    onChange={(e) => setCopilotLimit(Number(e.target.value))}
                   >
-                    <option value={1}>Top 1 candidate</option>
-                    <option value={2}>Top 2 candidates</option>
-                    <option value={3}>Top 3 candidates</option>
-                    <option value={5}>Top 5 candidates</option>
-                    <option value={10}>Top 10 candidates</option>
+                    {[1, 2, 3, 5, 10].map((count) => (
+                      <option key={count} value={count}>
+                        Top {count} candidates
+                      </option>
+                    ))}
                   </select>
 
                   <button
-                    className="primary-button run-button"
                     type="submit"
-                    disabled={copilotLoading}
+                    className="primary-button run-button"
+                    disabled={copilotLoading || jobs.length === 0}
                   >
                     {copilotLoading ? (
                       <>
-                        <LoaderCircle
-                          className="spin"
-                          size={18}
-                        />
-                        Analyzing Candidates...
+                        <LoaderCircle className="spin" size={18} />
+                        Preparing shortlist...
                       </>
                     ) : (
                       <>
@@ -863,13 +978,11 @@ function App() {
 
                 <div className="workflow-note">
                   <CheckCircle2 size={16} />
-                  Candidate ranking · Interview briefs · Email drafts
+                  Candidate ranking · Interview briefs · Saved email drafts
                 </div>
               </section>
 
-              {copilotResult && (
-                <CopilotResults result={copilotResult} />
-              )}
+              {copilotResult && <CopilotResults result={copilotResult} />}
             </>
           )}
         </div>
@@ -883,8 +996,6 @@ function App() {
   );
 }
 
-/* REUSABLE COMPONENTS */
-
 function StatCard({ icon, label, value, color, description }) {
   return (
     <div className="stat-card">
@@ -896,85 +1007,10 @@ function StatCard({ icon, label, value, color, description }) {
   );
 }
 
-function ActivityRow({
-  icon,
-  title,
-  description,
-  value,
-  color,
-}) {
-  return (
-    <div className="activity-row">
-      <div className={`activity-icon ${color}`}>
-        {icon}
-      </div>
-
-      <div className="activity-text">
-        <strong>{title}</strong>
-        <span>{description}</span>
-      </div>
-
-      <strong className="activity-value">{value}</strong>
-    </div>
-  );
-}
-
-function ResumeUpload({ file, setFile }) {
-  return (
-    <label className="upload-area">
-      <input
-        type="file"
-        accept=".pdf,application/pdf"
-        onChange={(e) =>
-          setFile(e.target.files?.[0] || null)
-        }
-      />
-
-      <div className="upload-icon">
-        {file ? <CheckCircle2 size={23} /> : <Upload size={23} />}
-      </div>
-
-      <strong>
-        {file ? file.name : "Click to upload your resume"}
-      </strong>
-
-      <span>
-        {file ? "PDF selected successfully" : "PDF format supported"}
-      </span>
-
-      {file && (
-        <span className="selected-file">
-          <CheckCircle2 size={15} />
-          Ready for analysis
-        </span>
-      )}
-    </label>
-  );
-}
-
-function JobSelect({ jobs, value, onChange }) {
-  return (
-    <select
-      className="form-select"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">Choose a job opening</option>
-
-      {jobs.map((job) => (
-        <option key={job.id} value={job.id}>
-          {job.title} — ID {job.id}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 function SearchBar({ value, onChange }) {
   return (
     <div className="search-box">
       <Search size={18} />
-
       <input
         type="text"
         placeholder="Search by name, email, title..."
@@ -987,9 +1023,7 @@ function SearchBar({ value, onChange }) {
 
 function CandidateTable({ candidates }) {
   if (!candidates.length) {
-    return (
-      <EmptyState message="No candidate profiles available yet." />
-    );
+    return <EmptyState message="No candidate profiles available yet." />;
   }
 
   return (
@@ -1004,33 +1038,24 @@ function CandidateTable({ candidates }) {
             <th>Profile ID</th>
           </tr>
         </thead>
-
         <tbody>
           {candidates.map((candidate) => (
             <tr key={candidate.id}>
               <td>
                 <div className="candidate-cell">
                   <div className="candidate-avatar">
-                    {(candidate.name || "C")
-                      .charAt(0)
-                      .toUpperCase()}
+                    {(candidate.name || "C").charAt(0).toUpperCase()}
                   </div>
-
-                  <strong>
-                    {candidate.name || "Unnamed candidate"}
-                  </strong>
+                  <strong>{candidate.name || "Unnamed candidate"}</strong>
                 </div>
               </td>
-
               <td>{candidate.email || "—"}</td>
               <td>{candidate.experience || "—"}</td>
-
               <td>
                 <span className="skill-cell">
                   {candidate.skills || "Not specified"}
                 </span>
               </td>
-
               <td>#{candidate.id}</td>
             </tr>
           ))}
@@ -1040,13 +1065,10 @@ function CandidateTable({ candidates }) {
   );
 }
 
-/* AGENT 1 RESULTS */
-
 function ResultsPanel({ result, evaluation, matchScore }) {
   const strengths = evaluation?.strengths || [];
   const missingSkills = evaluation?.missing_skills || [];
-  const recommendation =
-    evaluation?.recommendation || "No recommendation available.";
+  const recommendation = evaluation?.recommendation || "No recommendation available.";
   const emailDraft = result?.email_draft;
 
   return (
@@ -1055,11 +1077,8 @@ function ResultsPanel({ result, evaluation, matchScore }) {
         <div>
           <span className="eyebrow">AI ANALYSIS COMPLETE</span>
           <h3>Recruitment Results</h3>
-          <p>
-            Candidate evaluation and generated interview draft.
-          </p>
+          <p>Candidate evaluation and generated interview draft.</p>
         </div>
-
         <span className="success-pill">
           <CheckCircle2 size={15} /> Completed
         </span>
@@ -1068,33 +1087,22 @@ function ResultsPanel({ result, evaluation, matchScore }) {
       <div className="result-summary">
         <div>
           <span>Candidate</span>
-          <strong>
-            {result?.evaluation?.candidate || "Candidate"}
-          </strong>
+          <strong>{result?.evaluation?.candidate || "Candidate"}</strong>
         </div>
-
         <div>
           <span>Target Job</span>
-          <strong>
-            {result?.evaluation?.job || "Selected job"}
-          </strong>
+          <strong>{result?.evaluation?.job || "Selected job"}</strong>
         </div>
-
         <div className="score-box">
           <span>Match Score</span>
-          <strong>
-            {matchScore}
-            <small>/100</small>
-          </strong>
+          <strong>{matchScore}<small>/100</small></strong>
         </div>
       </div>
 
       <div className="score-track">
         <div
           className="score-fill"
-          style={{
-            width: `${Math.min(100, Math.max(0, matchScore))}%`,
-          }}
+          style={{ width: `${Math.min(100, Math.max(0, matchScore))}%` }}
         />
       </div>
 
@@ -1104,7 +1112,6 @@ function ResultsPanel({ result, evaluation, matchScore }) {
             <CheckCircle2 size={19} />
             <h4>Candidate Strengths</h4>
           </div>
-
           {strengths.length ? (
             <ul className="result-list">
               {strengths.map((item, index) => (
@@ -1112,9 +1119,7 @@ function ResultsPanel({ result, evaluation, matchScore }) {
               ))}
             </ul>
           ) : (
-            <p className="muted-text">
-              No strengths returned.
-            </p>
+            <p className="muted-text">No strengths returned.</p>
           )}
         </div>
 
@@ -1123,7 +1128,6 @@ function ResultsPanel({ result, evaluation, matchScore }) {
             <AlertCircle size={19} />
             <h4>Missing Skills</h4>
           </div>
-
           {missingSkills.length ? (
             <ul className="result-list">
               {missingSkills.map((item, index) => (
@@ -1131,9 +1135,7 @@ function ResultsPanel({ result, evaluation, matchScore }) {
               ))}
             </ul>
           ) : (
-            <p className="muted-text">
-              No missing skills returned.
-            </p>
+            <p className="muted-text">No missing skills returned.</p>
           )}
         </div>
       </div>
@@ -1143,7 +1145,6 @@ function ResultsPanel({ result, evaluation, matchScore }) {
           <Target size={19} />
           <h4>AI Recommendation</h4>
         </div>
-
         <p>{recommendation}</p>
       </div>
 
@@ -1153,29 +1154,19 @@ function ResultsPanel({ result, evaluation, matchScore }) {
             <Mail size={19} />
             <h4>Interview Email Draft</h4>
           </div>
-
           <div className="email-subject">
             <span>Subject</span>
-            <strong>
-              {emailDraft.subject || "Interview invitation"}
-            </strong>
+            <strong>{emailDraft.subject || "Interview invitation"}</strong>
           </div>
-
-          <pre>
-            {emailDraft.body || "No email body returned."}
-          </pre>
+          <pre>{emailDraft.body || "No email body returned."}</pre>
         </div>
       )}
     </section>
   );
 }
 
-/* AGENT 2 RESULTS */
-
 function CopilotResults({ result }) {
-  const items = Array.isArray(result?.results)
-    ? result.results
-    : [];
+  const items = Array.isArray(result?.results) ? result.results : [];
 
   return (
     <section className="panel results-panel copilot-results">
@@ -1183,15 +1174,10 @@ function CopilotResults({ result }) {
         <div>
           <span className="eyebrow">COPILOT RUN COMPLETE</span>
           <h3>Shortlist Results</h3>
-          <p>
-            {result?.message ||
-              "Candidate workflows have been processed."}
-          </p>
+          <p>{result?.message || "Candidate workflows have been processed."}</p>
         </div>
-
         <span className="success-pill">
-          <CheckCircle2 size={15} />
-          {result?.completed ?? 0} Completed
+          <CheckCircle2 size={15} /> {result?.completed ?? 0} Completed
         </span>
       </div>
 
@@ -1200,19 +1186,13 @@ function CopilotResults({ result }) {
           <span>Target Job</span>
           <strong>{result?.job?.title || "Selected job"}</strong>
         </div>
-
         <div>
           <span>Candidates Analyzed</span>
-          <strong>
-            {result?.total_candidates_analyzed ?? 0}
-          </strong>
+          <strong>{result?.total_candidates_analyzed ?? 0}</strong>
         </div>
-
         <div>
           <span>Shortlisted</span>
-          <strong>
-            {result?.shortlisted ?? items.length}
-          </strong>
+          <strong>{result?.shortlisted ?? items.length}</strong>
         </div>
       </div>
 
@@ -1222,48 +1202,25 @@ function CopilotResults({ result }) {
         items.map((item, index) => {
           const brief = item.interview_brief || {};
           const draft = item.email_draft || {};
-
-          const questions = Array.isArray(
-            brief.interview_questions
-          )
+          const questions = Array.isArray(brief.interview_questions)
             ? brief.interview_questions
             : [];
-
-          const strengths = Array.isArray(brief.strengths)
-            ? brief.strengths
-            : [];
-
-          const gaps = Array.isArray(brief.skill_gaps)
-            ? brief.skill_gaps
-            : [];
+          const strengths = Array.isArray(brief.strengths) ? brief.strengths : [];
+          const gaps = Array.isArray(brief.skill_gaps) ? brief.skill_gaps : [];
 
           return (
             <article
               className="copilot-candidate"
-              key={
-                item.candidate_id ??
-                item.candidate ??
-                item.rank ??
-                index
-              }
+              key={item.candidate_id ?? item.candidate ?? item.rank ?? index}
             >
               <div className="copilot-candidate-heading">
                 <div>
-                  <span className="eyebrow">
-                    RANK #{item.rank ?? index + 1}
-                  </span>
-
+                  <span className="eyebrow">RANK #{item.rank ?? index + 1}</span>
                   <h3>{item.candidate || "Candidate"}</h3>
-
-                  <p>
-                    {item.email || "Email not available"}
-                  </p>
+                  <p>{item.email || "Email not available"}</p>
                 </div>
-
                 <div className="copilot-score">
-                  <strong>
-                    {Number(item.match_score ?? 0).toFixed(1)}%
-                  </strong>
+                  <strong>{Number(item.match_score ?? 0).toFixed(1)}%</strong>
                   <span>Match score</span>
                 </div>
               </div>
@@ -1271,11 +1228,7 @@ function CopilotResults({ result }) {
               {!item.success && (
                 <div className="alert-error copilot-inline-error">
                   <AlertCircle size={17} />
-                  <span>
-                    {item.message ||
-                      draft.message ||
-                      "This candidate workflow did not complete."}
-                  </span>
+                  <span>{item.message || draft.message || "This candidate workflow did not complete."}</span>
                 </div>
               )}
 
@@ -1288,34 +1241,19 @@ function CopilotResults({ result }) {
               <div className="copilot-detail-grid">
                 <div>
                   <h4>Matching Skills</h4>
-
                   {item.matching_skills?.length ? (
                     <ul className="result-list">
-                      {item.matching_skills.map((skill, i) => (
-                        <li key={i}>{skill}</li>
-                      ))}
+                      {item.matching_skills.map((skill, i) => <li key={i}>{skill}</li>)}
                     </ul>
-                  ) : (
-                    <p className="muted-text">
-                      No matching skills listed.
-                    </p>
-                  )}
+                  ) : <p className="muted-text">No matching skills listed.</p>}
                 </div>
-
                 <div>
                   <h4>Skill Gaps</h4>
-
                   {item.missing_skills?.length ? (
                     <ul className="result-list">
-                      {item.missing_skills.map((skill, i) => (
-                        <li key={i}>{skill}</li>
-                      ))}
+                      {item.missing_skills.map((skill, i) => <li key={i}>{skill}</li>)}
                     </ul>
-                  ) : (
-                    <p className="muted-text">
-                      No skill gaps listed.
-                    </p>
-                  )}
+                  ) : <p className="muted-text">No skill gaps listed.</p>}
                 </div>
               </div>
 
@@ -1323,24 +1261,15 @@ function CopilotResults({ result }) {
                 <div className="copilot-section">
                   <h4>Interview Brief</h4>
                   <p>{brief.profile_summary}</p>
-
-                  {brief.recommendation && (
-                    <p>
-                      <strong>Recommendation:</strong>{" "}
-                      {brief.recommendation}
-                    </p>
-                  )}
+                  {brief.recommendation && <p><strong>Recommendation:</strong> {brief.recommendation}</p>}
                 </div>
               )}
 
               {strengths.length > 0 && (
                 <div className="copilot-section">
                   <h4>Strengths to Explore</h4>
-
                   <ul className="result-list">
-                    {strengths.map((strength, i) => (
-                      <li key={i}>{strength}</li>
-                    ))}
+                    {strengths.map((strength, i) => <li key={i}>{strength}</li>)}
                   </ul>
                 </div>
               )}
@@ -1348,11 +1277,8 @@ function CopilotResults({ result }) {
               {gaps.length > 0 && (
                 <div className="copilot-section">
                   <h4>Areas to Validate</h4>
-
                   <ul className="result-list">
-                    {gaps.map((gap, i) => (
-                      <li key={i}>{gap}</li>
-                    ))}
+                    {gaps.map((gap, i) => <li key={i}>{gap}</li>)}
                   </ul>
                 </div>
               )}
@@ -1360,23 +1286,13 @@ function CopilotResults({ result }) {
               {questions.length > 0 && (
                 <div className="copilot-section">
                   <h4>Suggested Interview Questions</h4>
-
                   <ol className="result-list">
                     {questions.map((entry, i) => (
                       <li key={i}>
-                        <strong>
-                          {typeof entry === "string"
-                            ? entry
-                            : entry.question}
-                        </strong>
-
-                        {typeof entry !== "string" &&
-                          entry.purpose && (
-                            <span className="question-purpose">
-                              {" "}
-                              — {entry.purpose}
-                            </span>
-                          )}
+                        <strong>{typeof entry === "string" ? entry : entry.question}</strong>
+                        {typeof entry !== "string" && entry.purpose && (
+                          <span className="question-purpose"> — {entry.purpose}</span>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -1387,32 +1303,22 @@ function CopilotResults({ result }) {
                 <div className="email-draft">
                   <div className="evaluation-title">
                     <Mail size={19} />
-                    <h4>
-                      Interview Email Draft — Saved for Review
-                    </h4>
+                    <h4>Interview Email Draft — Saved for Review</h4>
                   </div>
-
                   <div className="email-subject">
                     <span>Subject</span>
-                    <strong>
-                      {draft.subject || "Interview invitation"}
-                    </strong>
+                    <strong>{draft.subject || "Interview invitation"}</strong>
                   </div>
-
-                  <pre>
-                    {draft.body || "No email body returned."}
-                  </pre>
+                  <pre>{draft.body || "No email body returned."}</pre>
                 </div>
               )}
             </article>
           );
         })
       )}
-
       <p className="muted-text copilot-disclaimer">
-        Match scores are based on skill overlap and, when available,
-        saved evaluation scores. Email drafts are saved for recruiter
-        review and are not sent automatically.
+        Match scores are based on skill overlap and, when available, saved evaluation scores.
+        Email drafts are saved for recruiter review and are not sent automatically.
       </p>
     </section>
   );

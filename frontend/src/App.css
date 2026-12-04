@@ -1155,3 +1155,334 @@ button:disabled {
   color: #209c70;
   font-size: 12px;
 }
+
+/* =========================================
+   RECRUITMENT COPILOT - PROFESSIONAL RESULTS
+========================================= */
+
+.copilot-results {
+  margin-top: 28px;
+  padding: 28px;
+}
+
+.copilot-results .section-heading {
+  margin-bottom: 24px;
+}
+
+.copilot-results .result-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 22px;
+  background: #f8f7fc;
+  border: 1px solid #eceaf5;
+  border-radius: 14px;
+  margin-bottom: 24px;
+}
+
+.copilot-results .result-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.copilot-results .result-summary span {
+  color: #85849a;
+  font-size: 13px;
+}
+
+.copilot-results .result-summary strong {
+  color: #27253b;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+/* Candidate card */
+
+.copilot-candidate {
+  margin-top: 24px;
+  padding: 26px;
+  border: 1px solid #e8e7f0;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 4px 18px rgba(35, 29, 70, 0.045);
+}
+
+.copilot-candidate-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #eeeeF4;
+}
+
+.copilot-candidate-heading .eyebrow {
+  display: inline-block;
+  color: #7557df;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  margin-bottom: 8px;
+}
+
+.copilot-candidate-heading h3 {
+  color: #242238;
+  font-size: 21px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+.copilot-candidate-heading p {
+  color: #77768c;
+  font-size: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Match score */
+
+.copilot-score {
+  min-width: 105px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: #f0ecff;
+  border: 1px solid #e2dafa;
+}
+
+.copilot-score strong {
+  color: #704bd3;
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.copilot-score span {
+  color: #77708e;
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+/* Ranking explanation */
+
+.copilot-basis {
+  margin: 15px 0;
+  padding: 10px 13px;
+  border-radius: 8px;
+  background: #f8f7fc;
+  color: #77758c;
+  font-size: 12px;
+}
+
+/* Skills */
+
+.copilot-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.copilot-detail-grid > div {
+  padding: 17px;
+  background: #fafafd;
+  border: 1px solid #eeedf4;
+  border-radius: 12px;
+}
+
+.copilot-candidate h4 {
+  color: #343148;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 13px;
+}
+
+.copilot-detail-grid ul,
+.copilot-section ul,
+.copilot-section ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.copilot-detail-grid li,
+.copilot-section li {
+  color: #626176;
+  font-size: 13px;
+  line-height: 1.8;
+  padding-left: 3px;
+}
+
+.copilot-detail-grid > div:first-child {
+  border-top: 3px solid #20a77a;
+}
+
+.copilot-detail-grid > div:last-child {
+  border-top: 3px solid #e6a34a;
+}
+
+/* Interview brief */
+
+.copilot-section {
+  margin-top: 22px;
+  padding: 19px;
+  background: #fafafd;
+  border: 1px solid #eeedf4;
+  border-radius: 12px;
+}
+
+.copilot-section h4 {
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+
+.copilot-section p {
+  color: #626176;
+  font-size: 13px;
+  line-height: 1.85;
+  margin: 0 0 10px;
+}
+
+.copilot-section p:last-child {
+  margin-bottom: 0;
+}
+
+/* Interview questions */
+
+.copilot-section ol {
+  padding-left: 22px;
+}
+
+.copilot-section ol li {
+  padding: 8px 5px;
+  border-bottom: 1px solid #eeedf4;
+}
+
+.copilot-section ol li:last-child {
+  border-bottom: none;
+}
+
+.copilot-section ol li strong {
+  color: #38354d;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.question-purpose {
+  display: block;
+  color: #858398;
+  font-size: 12px;
+  line-height: 1.7;
+  margin-top: 4px;
+}
+
+/* Email draft */
+
+.copilot-candidate .email-draft {
+  margin-top: 22px;
+  padding: 20px;
+  background: #f8f9fd;
+  border: 1px solid #e7e8f1;
+  border-radius: 14px;
+}
+
+.copilot-candidate .email-draft .evaluation-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.copilot-candidate .email-draft .evaluation-title svg {
+  color: #159d75;
+}
+
+.copilot-candidate .email-draft h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.copilot-candidate .email-subject {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: #ffffff;
+  border: 1px solid #e9e8f0;
+  border-radius: 9px;
+}
+
+.copilot-candidate .email-subject span {
+  display: block;
+  color: #85849a;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+
+.copilot-candidate .email-subject strong {
+  color: #333148;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.copilot-candidate .email-draft pre {
+  margin: 0;
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid #e9e8f0;
+  border-radius: 9px;
+  color: #56556b;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Disclaimer and errors */
+
+.copilot-disclaimer {
+  margin-top: 20px;
+  padding: 13px 15px;
+  background: #f8f7fc;
+  border-radius: 9px;
+  color: #77758c;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.copilot-inline-error {
+  margin-top: 14px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 700px) {
+  .copilot-results {
+    padding: 16px;
+  }
+
+  .copilot-results .result-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .copilot-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .copilot-candidate {
+    padding: 17px;
+  }
+
+  .copilot-candidate-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .copilot-score {
+    flex-direction: row;
+    gap: 8px;
+    width: auto;
+  }
+}

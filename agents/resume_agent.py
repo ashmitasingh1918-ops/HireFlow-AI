@@ -14,11 +14,30 @@ from tools.candidate_tools import (
 
 load_dotenv()
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 MODEL_NAME = "models/gemini-3.5-flash-lite"
+
+
+def to_text(value):
+    """Convert Gemini values into SQLite-compatible text."""
+    if value is None:
+        return None
+
+    if isinstance(value, str):
+        return value.strip()
+
+    if isinstance(value, list):
+        return ", ".join(
+            str(item).strip()
+            for item in value
+            if item is not None
+        )
+
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+
+    return str(value)
 
 
 def run_resume_agent(file_path):
@@ -56,7 +75,6 @@ RESUME:
             contents=prompt
         )
 
-        # Validate Gemini response
         raw_response = response.text
 
         if not raw_response or not raw_response.strip():
@@ -67,7 +85,6 @@ RESUME:
 
         raw_response = raw_response.strip()
 
-        # Remove Markdown code fences
         if raw_response.startswith("```"):
             raw_response = raw_response.replace("```json", "", 1)
             raw_response = raw_response.replace("```", "").strip()
@@ -88,14 +105,24 @@ RESUME:
                     "message": f"Missing candidate information: {field}"
                 }
 
-        # Convert list fields into strings
-        for field in ["skills", "projects", "certifications"]:
-            if isinstance(candidate.get(field), list):
-                candidate[field] = ", ".join(candidate[field])
+        # Normalize every field that will be stored in SQLite.
+        database_fields = [
+            "name",
+            "email",
+            "phone",
+            "skills",
+            "experience",
+            "education",
+            "projects",
+            "certifications"
+        ]
+
+        for field in database_fields:
+            candidate[field] = to_text(candidate.get(field))
 
         candidate["resume_filename"] = os.path.basename(file_path)
 
-        # Check for existing candidate
+        # Check whether candidate already exists.
         existing_candidate = get_candidate_by_email(
             candidate["email"]
         )
@@ -108,10 +135,10 @@ RESUME:
                 skills=candidate["skills"],
                 experience=candidate["experience"],
                 resume_filename=candidate["resume_filename"],
-                phone=candidate.get("phone"),
-                education=candidate.get("education"),
-                projects=candidate.get("projects"),
-                certifications=candidate.get("certifications")
+                phone=candidate["phone"],
+                education=candidate["education"],
+                projects=candidate["projects"],
+                certifications=candidate["certifications"]
             )
 
             return {
@@ -121,13 +148,19 @@ RESUME:
                 "candidate_details": candidate
             }
 
-        # Create new candidate
+        # Create new candidate.
         database_result = create_candidate(**candidate)
 
         return {
             "success": True,
             "candidate_details": candidate,
             "database_result": database_result
+        }
+
+    except json.JSONDecodeError as error:
+        return {
+            "success": False,
+            "message": f"Invalid JSON returned by Gemini: {error}"
         }
 
     except Exception as error:

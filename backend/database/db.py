@@ -96,7 +96,11 @@ def initialize_database():
         "phone": "TEXT",
         "education": "TEXT",
         "projects": "TEXT",
-        "certifications": "TEXT"
+        "certifications": "TEXT",
+        "qualifications": "TEXT",
+        "primary_domain": "TEXT",
+        "experience_level": "TEXT",
+        "profile_completeness": "INTEGER"
     }
 
     for column_name, column_type in new_columns.items():

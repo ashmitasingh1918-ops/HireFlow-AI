@@ -29,6 +29,7 @@ import {
   runRecruitment,
   managerRequest,
   runCopilot,
+  bulkUploadResumes,
 } from "./api";
 
 function App() {
@@ -60,6 +61,10 @@ function App() {
     qualifications: "",
   });
   const [creatingJob, setCreatingJob] = useState(false);
+  const [bulkFiles, setBulkFiles] = useState([]);
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const [bulkResult, setBulkResult] = useState(null);
+  const [bulkInputKey, setBulkInputKey] = useState(0);
   async function loadData() {
     try {
       const [candidateResponse, jobResponse] = await Promise.all([
@@ -246,6 +251,50 @@ async function handleCopilotRun(e) {
     );
   } finally {
     setCopilotLoading(false);
+  }
+}
+
+function handleBulkFileChange(e) {
+  const selected = Array.from(e.target.files || []);
+  setBulkFiles(selected);
+  setError("");
+}
+
+function handleRemoveBulkFile(indexToRemove) {
+  setBulkFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+}
+
+function handleClearBulkFiles() {
+  setBulkFiles([]);
+  setBulkInputKey((prev) => prev + 1);
+}
+
+async function handleBulkUpload(e) {
+  e.preventDefault();
+
+  if (!bulkFiles.length) {
+    setError("Please select at least one PDF resume to upload.");
+    return;
+  }
+
+  setBulkLoading(true);
+  setError("");
+  setBulkResult(null);
+
+  try {
+    const response = await bulkUploadResumes(bulkFiles);
+    setBulkResult(response.data);
+    setBulkFiles([]);
+    setBulkInputKey((prev) => prev + 1);
+    await loadData();
+  } catch (err) {
+    console.error(err);
+    setError(
+      err.response?.data?.detail ||
+      "Bulk resume upload failed. Please try again."
+    );
+  } finally {
+    setBulkLoading(false);
   }
 }
 
@@ -733,21 +782,183 @@ async function handleCopilotRun(e) {
           )}
 
           {activePage === "Candidates" && (
-            <section className="panel directory-panel">
-              <div className="section-heading">
-                <div>
-                  <span className="eyebrow">TALENT DATABASE</span>
-                  <h3>Candidate Directory</h3>
-                  <p>Explore candidate profiles stored in your database.</p>
+            <>
+              <section className="panel recruitment-panel">
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">BULK RESUME INTAKE AGENT</span>
+                    <h3>Upload Multiple Resumes</h3>
+                    <p>
+                      Select multiple PDF resumes at once to extract candidate
+                      profiles, skip duplicate emails, and register new
+                      candidates into the database.
+                    </p>
+                  </div>
+                  <div className="panel-icon purple-icon">
+                    <FileUp size={22} />
+                  </div>
                 </div>
-                <span className="count-pill">
-                  {candidates.length} Candidates
-                </span>
-              </div>
 
-              <SearchBar value={search} onChange={setSearch} />
-              <CandidateTable candidates={filteredCandidates} />
-            </section>
+                <form onSubmit={handleBulkUpload}>
+                  <label className="field-label" htmlFor="bulk-resume-input">
+                    Candidate Resumes (PDF)
+                  </label>
+
+                  <label className="upload-area" htmlFor="bulk-resume-input">
+                    <input
+                      key={bulkInputKey}
+                      id="bulk-resume-input"
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      multiple
+                      onChange={handleBulkFileChange}
+                      disabled={bulkLoading}
+                    />
+                    <div className="upload-icon">
+                      <Upload size={23} />
+                    </div>
+                    <strong>
+                      {bulkFiles.length
+                        ? `${bulkFiles.length} resume file${bulkFiles.length === 1 ? "" : "s"} selected`
+                        : "Click to select multiple PDF resumes"}
+                    </strong>
+                    <span>
+                      {bulkFiles.length
+                        ? "All selected resumes will be uploaded in a single batch"
+                        : "Multiple PDF files supported"}
+                    </span>
+                    {bulkFiles.length > 0 && (
+                      <span className="selected-file">
+                        <CheckCircle2 size={15} /> Ready for bulk intake
+                      </span>
+                    )}
+                  </label>
+
+                  {bulkFiles.length > 0 && (
+                    <div style={{ marginTop: "14px" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          marginBottom: "8px",
+                        }}
+                      >
+                        <span className="field-label" style={{ margin: 0 }}>
+                          Selected Files ({bulkFiles.length})
+                        </span>
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={handleClearBulkFiles}
+                          disabled={bulkLoading}
+                        >
+                          Clear all
+                        </button>
+                      </div>
+                      <ul
+                        className="result-list"
+                        style={{
+                          listStyle: "none",
+                          padding: 0,
+                          margin: 0,
+                          display: "grid",
+                          gap: "8px",
+                        }}
+                      >
+                        {bulkFiles.map((selectedFile, index) => (
+                          <li
+                            key={`${selectedFile.name}-${selectedFile.size}-${index}`}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "10px",
+                              padding: "8px 12px",
+                              borderRadius: "10px",
+                              background: "#f8fafc",
+                              border: "1px solid #e2e8f0",
+                            }}
+                          >
+                            <span
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "8px",
+                                minWidth: 0,
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              <FileText size={16} />
+                              <strong style={{ fontSize: "13px" }}>
+                                {selectedFile.name}
+                              </strong>
+                              <span className="muted-text" style={{ fontSize: "12px" }}>
+                                ({Math.max(1, Math.round(selectedFile.size / 1024))} KB)
+                              </span>
+                            </span>
+                            {!bulkLoading && (
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={`Remove ${selectedFile.name}`}
+                                onClick={() => handleRemoveBulkFile(index)}
+                              >
+                                <X size={15} />
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <button
+                    className="primary-button run-button"
+                    type="submit"
+                    disabled={bulkLoading || bulkFiles.length === 0}
+                  >
+                    {bulkLoading ? (
+                      <>
+                        <LoaderCircle className="spin" size={18} />
+                        Processing {bulkFiles.length} Resume{bulkFiles.length === 1 ? "" : "s"}...
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={18} />
+                        Upload & Register Candidates
+                        <ArrowUpRight size={17} />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="workflow-note">
+                  <CheckCircle2 size={16} />
+                  PyPDF text extraction · Gemini structured profile intake · Duplicate email check
+                </div>
+              </section>
+
+              {bulkResult && <BulkIntakeResults result={bulkResult} />}
+
+              <section className="panel directory-panel">
+                <div className="section-heading">
+                  <div>
+                    <span className="eyebrow">TALENT DATABASE</span>
+                    <h3>Candidate Directory</h3>
+                    <p>Explore candidate profiles stored in your database.</p>
+                  </div>
+                  <span className="count-pill">
+                    {candidates.length} Candidates
+                  </span>
+                </div>
+
+                <SearchBar value={search} onChange={setSearch} />
+                <CandidateTable candidates={filteredCandidates} />
+              </section>
+            </>
           )}
 
           {activePage === "Jobs" && (
@@ -1033,8 +1244,11 @@ function CandidateTable({ candidates }) {
           <tr>
             <th>Candidate</th>
             <th>Email</th>
+            <th>Domain</th>
+            <th>Level</th>
             <th>Experience</th>
             <th>Skills</th>
+            <th>Completeness</th>
             <th>Profile ID</th>
           </tr>
         </thead>
@@ -1050,11 +1264,18 @@ function CandidateTable({ candidates }) {
                 </div>
               </td>
               <td>{candidate.email || "—"}</td>
+              <td>{candidate.primary_domain || "Unknown"}</td>
+              <td>{candidate.experience_level || "Unknown"}</td>
               <td>{candidate.experience || "—"}</td>
               <td>
                 <span className="skill-cell">
                   {candidate.skills || "Not specified"}
                 </span>
+              </td>
+              <td>
+                {candidate.profile_completeness != null
+                  ? `${candidate.profile_completeness}%`
+                  : "—"}
               </td>
               <td>#{candidate.id}</td>
             </tr>
@@ -1062,6 +1283,138 @@ function CandidateTable({ candidates }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function BulkIntakeResults({ result }) {
+  const summary = result?.summary || {};
+  const registered = Array.isArray(result?.registered_candidates)
+    ? result.registered_candidates
+    : [];
+  const duplicates = Array.isArray(result?.duplicates) ? result.duplicates : [];
+  const failed = Array.isArray(result?.failed) ? result.failed : [];
+
+  return (
+    <section className="panel results-panel">
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">BULK INTAKE COMPLETE</span>
+          <h3>Upload Summary</h3>
+          <p>{result?.message || "Bulk resume processing finished."}</p>
+        </div>
+        <span className="success-pill">
+          <CheckCircle2 size={15} /> {summary.registered_count ?? registered.length} Registered
+        </span>
+      </div>
+
+      <div
+        className="result-summary"
+        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}
+      >
+        <div>
+          <span>Total Uploaded</span>
+          <strong>{summary.total_uploaded ?? 0}</strong>
+        </div>
+        <div>
+          <span>Registered</span>
+          <strong>{summary.registered_count ?? registered.length}</strong>
+        </div>
+        <div>
+          <span>Duplicates Skipped</span>
+          <strong>{summary.duplicate_count ?? duplicates.length}</strong>
+        </div>
+        <div>
+          <span>Failed / Invalid</span>
+          <strong>{summary.failed_count ?? failed.length}</strong>
+        </div>
+      </div>
+
+      {registered.length > 0 && (
+        <div className="evaluation-card" style={{ marginTop: "18px" }}>
+          <div className="evaluation-title">
+            <CheckCircle2 size={19} />
+            <h4>Successfully Registered Candidates ({registered.length})</h4>
+          </div>
+          <ul className="result-list">
+            {registered.map((item, idx) => (
+              <li key={`${item.candidate_id ?? item.email}-${idx}`}>
+                <strong>{item.name}</strong> ({item.email}
+                {item.phone ? ` · ${item.phone}` : ""}) —{" "}
+                <span className="muted-text">ID #{item.candidate_id} · {item.filename}</span>
+                <div className="muted-text" style={{ fontSize: "13px", marginTop: "2px" }}>
+                  {[
+                    `Domain: ${item.primary_domain || "Unknown"}`,
+                    `Level: ${item.experience_level || "Unknown"}`,
+                    item.profile_completeness != null
+                      ? `Completeness: ${item.profile_completeness}%`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </div>
+                {item.skills && (
+                  <div className="muted-text" style={{ fontSize: "13px", marginTop: "2px" }}>
+                    Skills: {item.skills}
+                  </div>
+                )}
+                {(item.education || item.experience || item.qualifications) && (
+                  <div className="muted-text" style={{ fontSize: "13px", marginTop: "2px" }}>
+                    {[
+                      item.education ? `Education: ${item.education}` : null,
+                      item.experience ? `Experience: ${item.experience}` : null,
+                      item.qualifications ? `Qualifications: ${item.qualifications}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {(duplicates.length > 0 || failed.length > 0) && (
+        <div className="evaluation-grid" style={{ marginTop: "18px" }}>
+          <div className="evaluation-card">
+            <div className="evaluation-title">
+              <Users size={19} />
+              <h4>Duplicate Resumes Skipped ({duplicates.length})</h4>
+            </div>
+            {duplicates.length ? (
+              <ul className="result-list">
+                {duplicates.map((item, idx) => (
+                  <li key={`${item.filename}-${idx}`}>
+                    <strong>{item.filename}</strong>
+                    {item.email ? ` (${item.email})` : ""} — {item.message}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted-text">No duplicate emails found.</p>
+            )}
+          </div>
+
+          <div className="evaluation-card">
+            <div className="evaluation-title missing-title">
+              <AlertCircle size={19} />
+              <h4>Failed / Invalid Resumes ({failed.length})</h4>
+            </div>
+            {failed.length ? (
+              <ul className="result-list">
+                {failed.map((item, idx) => (
+                  <li key={`${item.filename}-${idx}`}>
+                    <strong>{item.filename}</strong> — {item.reason}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted-text">No failed or invalid files.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

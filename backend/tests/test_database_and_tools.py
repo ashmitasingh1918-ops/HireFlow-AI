@@ -84,9 +84,16 @@ def test_initialize_database_creates_expected_tables_and_columns(isolated_db):
             row["name"]
             for row in connection.execute("PRAGMA table_info(candidates)").fetchall()
         }
-        assert {"phone", "education", "projects", "certifications"}.issubset(
-            candidate_cols
-        )
+        assert {
+            "phone",
+            "education",
+            "projects",
+            "certifications",
+            "qualifications",
+            "primary_domain",
+            "experience_level",
+            "profile_completeness",
+        }.issubset(candidate_cols)
     finally:
         connection.close()
 
@@ -128,8 +135,10 @@ def test_candidate_tools_crud_and_update_by_email(isolated_db):
 
     by_id = get_candidate_by_id(candidate_id)
     by_email = get_candidate_by_email("rahul@example.com")
+    by_email_upper = get_candidate_by_email("  RAHUL@EXAMPLE.COM ")
     assert by_id["email"] == "rahul@example.com"
     assert by_email["id"] == candidate_id
+    assert by_email_upper["id"] == candidate_id
 
     updated = update_candidate_by_email(
         email="rahul@example.com",

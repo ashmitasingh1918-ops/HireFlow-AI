@@ -27,6 +27,15 @@ export const uploadResume = (file) => {
   return api.post("/api/resume/analyze", formData);
 };
 
+export const bulkUploadResumes = (files) => {
+  const formData = new FormData();
+  files.forEach((file) => {
+    formData.append("files", file);
+  });
+
+  return api.post("/api/candidates/bulk-upload", formData);
+};
+
 export const runRecruitment = (file, jobId) => {
   const formData = new FormData();
   formData.append("file", file);

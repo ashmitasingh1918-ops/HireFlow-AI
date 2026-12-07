@@ -16,7 +16,7 @@ load_dotenv()
 from agents.manager_agent import run_manager_agent
 from agents.orchestrator import run_recruitment_workflow
 from agents.recruitment_copilot import run_recruitment_copilot
-from agents.resume_agent import run_resume_agent
+from agents.resume_agent import run_bulk_resume_intake, run_resume_agent
 from database.db import initialize_database
 from tools.candidate_tools import get_all_candidates, get_candidate_by_id
 from tools.job_tools import get_all_jobs, get_job_by_id
@@ -125,7 +125,7 @@ async def analyze_resume(file: UploadFile = File(...)):
         file_path = _save_temp_pdf(file)
 
         # Run Resume Analysis Agent
-        result = run_resume_agent(str(file_path))
+        result = run_resume_agent(str(file_path), original_filename=file.filename)
 
         if not result["success"]:
             raise HTTPException(
@@ -215,6 +215,69 @@ def job_details(job_id: int):
         "success": True,
         "job": job
     }
+
+
+# BULK RESUME INTAKE ENDPOINT (AGENT 1)
+@app.post("/api/candidates/bulk-upload")
+async def bulk_upload_candidates(files: list[UploadFile] = File(...)):
+    if not files:
+        raise HTTPException(
+            status_code=400,
+            detail="Please select at least one PDF resume to upload."
+        )
+
+    temp_paths = []
+    batch_items = []
+
+    try:
+        upload_dir = get_upload_dir()
+        upload_dir.mkdir(parents=True, exist_ok=True)
+
+        for upload in files:
+            filename = upload.filename or "unnamed"
+            if not upload.filename or not upload.filename.lower().endswith(".pdf"):
+                batch_items.append({
+                    "filename": filename,
+                    "pre_failed_reason": "Only PDF files are supported.",
+                })
+                continue
+
+            file_path = upload_dir / f"{uuid.uuid4().hex}.pdf"
+            temp_paths.append(file_path)
+
+            with file_path.open("wb") as buffer:
+                shutil.copyfileobj(upload.file, buffer)
+
+            if file_path.stat().st_size == 0:
+                batch_items.append({
+                    "filename": filename,
+                    "pre_failed_reason": "Uploaded PDF file is empty.",
+                })
+                continue
+
+            batch_items.append({
+                "file_path": str(file_path),
+                "filename": filename,
+            })
+
+        return run_bulk_resume_intake(batch_items)
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Bulk resume intake failed: {str(error)}"
+        )
+
+    finally:
+        for path in temp_paths:
+            if path.exists():
+                path.unlink()
+
+        for upload in files:
+            await upload.close()
 
 
 # GET ALL CANDIDATES

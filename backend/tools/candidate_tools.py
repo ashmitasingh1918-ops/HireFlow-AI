@@ -12,6 +12,9 @@ def to_database_value(value):
     if isinstance(value, str):
         return value.strip()
 
+    if isinstance(value, (int, float)):
+        return value
+
     if isinstance(value, list):
         return ", ".join(
             str(item).strip()
@@ -34,7 +37,11 @@ def create_candidate(
     phone=None,
     education=None,
     projects=None,
-    certifications=None
+    certifications=None,
+    qualifications=None,
+    primary_domain=None,
+    experience_level=None,
+    profile_completeness=None
 ):
     connection = get_connection()
 
@@ -50,7 +57,11 @@ def create_candidate(
             phone,
             education,
             projects,
-            certifications
+            certifications,
+            qualifications,
+            primary_domain,
+            experience_level,
+            profile_completeness
         )
 
         values = tuple(
@@ -68,9 +79,13 @@ def create_candidate(
                 phone,
                 education,
                 projects,
-                certifications
+                certifications,
+                qualifications,
+                primary_domain,
+                experience_level,
+                profile_completeness
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, values)
 
         candidate_id = cursor.lastrowid
@@ -122,14 +137,18 @@ def get_candidate_by_id(candidate_id):
 
 
 def get_candidate_by_email(email):
+    if not email or not str(email).strip():
+        return None
+
+    normalized_email = str(email).strip().lower()
     connection = get_connection()
 
     try:
         cursor = connection.cursor()
 
         cursor.execute(
-            "SELECT * FROM candidates WHERE email = ?",
-            (email,)
+            "SELECT * FROM candidates WHERE LOWER(TRIM(email)) = ?",
+            (normalized_email,)
         )
 
         candidate = cursor.fetchone()
@@ -149,8 +168,19 @@ def update_candidate_by_email(
     phone=None,
     education=None,
     projects=None,
-    certifications=None
+    certifications=None,
+    qualifications=None,
+    primary_domain=None,
+    experience_level=None,
+    profile_completeness=None
 ):
+    if not email or not str(email).strip():
+        return {
+            "success": False,
+            "message": "Email is required to update candidate."
+        }
+
+    normalized_email = str(email).strip().lower()
     connection = get_connection()
 
     try:
@@ -164,7 +194,11 @@ def update_candidate_by_email(
             phone,
             education,
             projects,
-            certifications
+            certifications,
+            qualifications,
+            primary_domain,
+            experience_level,
+            profile_completeness
         )
 
         values = tuple(
@@ -182,17 +216,21 @@ def update_candidate_by_email(
                 phone = COALESCE(?, phone),
                 education = COALESCE(?, education),
                 projects = COALESCE(?, projects),
-                certifications = COALESCE(?, certifications)
-            WHERE email = ?
-        """, values + (email,))
+                certifications = COALESCE(?, certifications),
+                qualifications = COALESCE(?, qualifications),
+                primary_domain = COALESCE(?, primary_domain),
+                experience_level = COALESCE(?, experience_level),
+                profile_completeness = COALESCE(?, profile_completeness)
+            WHERE LOWER(TRIM(email)) = ?
+        """, values + (normalized_email,))
 
         connection.commit()
 
         updated = cursor.rowcount > 0
 
         cursor.execute(
-            "SELECT id FROM candidates WHERE email = ?",
-            (email,)
+            "SELECT id FROM candidates WHERE LOWER(TRIM(email)) = ?",
+            (normalized_email,)
         )
 
         candidate = cursor.fetchone()
